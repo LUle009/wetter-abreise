@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wetter &amp; Abreise</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--nacht:#0B1D33;--grau:#4A6079;--eis:#EEF5FA;--eishell:#BFE0F3;--blau:#1B6FAD;--warn:#F2A93B;--rand:#C9DCEA}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--eis);color:var(--nacht);font:16px/1.45 Inter,system-ui,sans-serif}
+main{max-width:460px;margin:0 auto;padding:24px 18px 96px;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em}
+p{margin:0}
+.klein{font-size:12px;color:var(--grau)}
+.etikett{font-size:12px;font-weight:700;color:var(--grau)}
+.karte{background:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blau);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.kopf{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.neu{background:#fff;border:0;border-radius:12px;min-height:44px;padding:0 12px;color:var(--grau);font-size:12px}
+.banner{background:var(--warn);border-radius:14px;padding:12px 14px;font-weight:600;display:flex;gap:10px;justify-content:space-between}
+.banner button{background:none;border:0;min-width:44px;min-height:44px;font-size:18px}
+.fehler{background:#FDECEA;color:#8A1C12;border-radius:14px;padding:12px 14px}
+.held{background:var(--nacht);color:#fff;border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.held .etikett{color:var(--eishell)}
+.zeit{display:flex;align-items:baseline;gap:12px}
+.zeit b{font-size:60px;font-weight:800;line-height:1;letter-spacing:-.03em}
+.zeit span{color:var(--eishell);font-size:14px}
+.pille{align-self:flex-start;background:var(--warn);color:var(--nacht);font-weight:700;font-size:14px;padding:7px 12px;border-radius:999px}
+.wetter{flex-direction:row;align-items:center;gap:14px}
+.wetter svg{flex:none;background:var(--eis);border-radius:16px;padding:12px}
+.wetter div{flex:1}
+.zuschlag{background:var(--eis);color:var(--blau);font-weight:700;font-size:13px;padding:6px 10px;border-radius:999px}
+.mittel{display:flex;flex-wrap:wrap;gap:8px}
+.mittel span{background:var(--nacht);color:#fff;font-weight:600;font-size:15px;padding:9px 14px;border-radius:12px}
+.hinweis{font-size:13px;color:#8A4B00}
+.reise{display:grid;grid-template-columns:52px minmax(0,1fr);row-gap:10px;font-size:14px}
+.reise b{font-weight:700}
+.status{font-size:12px;font-weight:600;color:var(--blau)}
+</style>
+<main id="uebersicht">
+  <div class="kopf">
+    <div><p class="klein">Wetter &amp; Abreise</p><h1>Heute unterwegs</h1></div>
+    <button class="neu" id="neuBtn" type="button">↻ <span id="aktualisiert">Aktualisieren</span></button>
+  </div>
+  <div class="banner" id="banner" hidden><p id="bannerText" style="white-space:pre-line"></p><button type="button" id="bannerZu" aria-label="Hinweis schliessen">✕</button></div>
+  <p class="fehler" id="fehler" hidden></p>
+  <section class="held">
+    <p class="etikett">LOSGEHEN UM</p>
+    <div class="zeit"><b id="abreise">--:--</b><span id="normal"></span></div>
+    <p class="pille" id="frueher">Daten werden geladen …</p>
+  </section>
+  <section class="karte wetter">
+    <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#1B6FAD" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8a3.5 3.5 0 0 1 .5 7"/><path d="M9 18v3M12 17v4M15 18v3"/></svg>
+    <div><p id="wetterTitel" style="font-size:18px;font-weight:700">–</p><p class="klein" id="wetterDetail" style="font-size:13px"></p></div>
+    <p class="zuschlag" id="zuschlag"></p>
+  </section>
+  <section class="karte">
+    <p class="etikett">NIMM MIT</p>
+    <div class="mittel" id="mittel"></div>
+    <p class="hinweis" id="hinweis" hidden></p>
+    <p class="klein">Nur aus den Mitteln, die du in der Einrichtung angegeben hast.</p>
+  </section>
+  <section class="karte">
+    <div class="kopf"><p class="etikett">DEINE REISE</p><p class="status" id="status"></p></div>
+    <div class="reise" id="reise"></div>
+    <p class="klein" style="font-size:11px">Fahrplan: transport.opendata.ch · Wetter: Open-Meteo (MeteoSwiss)</p>
+  </section>
+</main>
+
+<style>
+#einrichtung label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--grau)}
+#einrichtung input,#einrichtung select{height:44px;border:1px solid var(--rand);border-radius:10px;padding:0 12px;font-size:16px;color:var(--nacht);background:#F7FBFE;width:100%}
+.raster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chip{min-height:44px;border-radius:12px;border:1px solid var(--rand);background:#fff;color:var(--nacht);text-align:left;padding:0 12px;font-weight:500;font-size:14px}
+.chip[aria-pressed=true]{background:var(--nacht);border-color:var(--nacht);color:#fff;font-weight:600}
+.chip[aria-pressed=true]::before{content:"✓ ";color:var(--warn)}
+.segment{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#DCEAF4;padding:4px;border-radius:14px}
+.segment button{min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--grau);font-weight:600}
+.segment button[aria-pressed=true]{background:#fff;color:var(--nacht)}
+.haupt{min-height:50px;border:0;border-radius:14px;background:var(--warn);color:var(--nacht);font-weight:700;font-size:16px}
+.zweit{min-height:44px;border:1px solid var(--rand);border-radius:12px;background:#fff;color:var(--nacht);font-weight:600}
+#meldung{text-align:center;font-size:14px;color:var(--grau)}
+#meldung.f{color:#8A1C12;font-weight:600}
+.schalter{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600}
+.schalter input{width:22px!important;height:22px!important}
+</style>
+<main id="einrichtung" hidden>
+  <div><h1>Einrichtung</h1><p class="klein" style="font-size:13px">Einmal ausfüllen, danach meldet sich die App von selbst.</p></div>
+  <section class="karte">
+    <p class="etikett">DEINE MITTEL</p>
+    <div class="raster" id="mittelWahl"></div>
+  </section>
+  <section class="karte">
+    <p class="etikett">DEINE STRECKE</p>
+    <label>Start (Haltestelle)<input id="start" placeholder="z. B. Balsthal, Thalbrücke" autocomplete="off"></label>
+    <label>Ziel (Haltestelle)<input id="ziel" placeholder="z. B. Brugg AG" autocomplete="off"></label>
+    <div class="raster" style="gap:10px">
+      <label>Gehzeit zur Haltestelle (min)<input id="gehzeit" type="number" min="1" max="120" inputmode="numeric"></label>
+      <label>Späteste Ankunft<input id="ankunft" type="time"></label>
+    </div>
+  </section>
+  <section class="karte">
+    <p class="etikett">FORTBEWEGUNG</p>
+    <div class="segment"><button type="button" id="artFuss">Zu Fuss + ÖV</button><button type="button" id="artVelo">Velo + ÖV</button></div>
+    <label>Benachrichtigung so viele Minuten vor der Abreise<input id="vorlauf" type="number" min="5" max="120" step="5" inputmode="numeric"></label>
+  </section>
+  <button class="haupt" id="speichern" type="button">Speichern</button>
+  <p id="meldung" role="status"></p>
+  <section class="karte">
+    <p class="etikett">TESTMODUS</p>
+    <p class="klein">Liefert vorgegebene Wetterdaten, damit sich jede Wetterlage wiederholbar testen lässt. Fahrplandaten bleiben echt.</p>
+    <label class="schalter" style="flex-direction:row;color:var(--nacht)"><input type="checkbox" id="testModus"> Testmodus ein</label>
+    <label>Test-Wetterlage<select id="testLage"><option>Trocken</option><option>Regen</option><option>Schnee</option><option selected>Glatteis</option></select></label>
+    <button class="zweit" id="testPush" type="button">Test-Benachrichtigung senden</button>
+  </section>
+</main>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #D6E6F2;display:grid;grid-template-columns:1fr 1fr;padding:6px 0 max(10px,env(safe-area-inset-bottom))}
+nav button{min-height:48px;border:0;background:none;font-size:13px;font-weight:600;color:var(--grau)}
+nav button[aria-current=page]{color:var(--blau);font-weight:700}
+</style>
+<nav aria-label="Navigation">
+  <button type="button" id="navUebersicht" aria-current="page">Übersicht</button>
+  <button type="button" id="navEinrichtung">Einrichtung</button>
+</nav>
+
+<script>
+/* ===== TS2 Regelwerk (gleiche Regeln wie Services/Regelwerk.cs) ===== */
+const Regelwerk = {
+  PUFFER: 1,
+  SCHWELLE: 3,
+  ALLE_MITTEL: ['Regenschirm','Regenjacke','Regenhose','Winterjacke','Handschuhe','Mütze','Winterschuhe','Rutschfeste Schuhe'],
+  zuschlag(lage) { return { Regen: 20, Schnee: 40, Glatteis: 60 }[lage] || 0; },
+  bedarf(lage, art) {
+    if (lage === 'Regen' && art === 'fuss') return [['Regenschutz', ['Regenschirm', 'Regenjacke']]];
+    if (lage === 'Regen') return [['Regenschutz', ['Regenjacke']], ['Regenschutz für die Beine', ['Regenhose']]];
+    if (lage === 'Schnee') return [['Wärme', ['Winterjacke']], ['warme Hände', ['Handschuhe']], ['Halt im Schnee', ['Winterschuhe', 'Rutschfeste Schuhe']]];
+    if (lage === 'Glatteis') return [['Halt auf Eis', ['Rutschfeste Schuhe', 'Winterschuhe']]];
+    return [];
+  },
+  klassifiziere(m, vorher = []) {
+    const c = m.code;
+    const gefrierend = [56, 57, 66, 67].includes(c);
+    const schneeCode = (c >= 71 && c <= 77) || c === 85 || c === 86;
+    const regenCode = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+    const nass = m.regen > 0.05 || (m.niederschlag > 0.1 && m.schnee <= 0) || (regenCode && !schneeCode);
+    const vorherNass = vorher.some(v => v.regen > 0.05);
+    if (gefrierend) return 'Glatteis';
+    if (m.temp <= 0.5 && nass) return 'Glatteis';
+    if (m.temp <= 0 && vorherNass && m.schnee <= 0) return 'Glatteis';
+    if (schneeCode || m.schnee > 0) return 'Schnee';
+    if (nass) return 'Regen';
+    return 'Trocken';
+  },
+  berechne(lage, profil) {
+    const mittel = [], fehlend = [];
+    for (const [zweck, optionen] of this.bedarf(lage, profil.art)) {
+      const da = optionen.find(o => profil.mittel.includes(o));
+      if (!da) fehlend.push(zweck); else if (!mittel.includes(da)) mittel.push(da);
+    }
+    let hinweis = null;
+    if (profil.art === 'velo' && (lage === 'Schnee' || lage === 'Glatteis')) hinweis = `Bei ${lage} ist das Velo gefährlich. Geh heute besser zu Fuss.`;
+    else if (fehlend.length) hinweis = `Kein passendes Mittel angegeben für: ${fehlend.join(', ')}.`;
+    const prozent = this.zuschlag(lage);
+    const gehzeit = Math.ceil(profil.gehzeit * (100 + prozent) / 100 - 1e-9);
+    return { lage, mittel, prozent, gehzeit, hinweis };
+  },
+  abreise(abfahrt, gehzeit) { return new Date(abfahrt.getTime() - (gehzeit + this.PUFFER) * 60000); },
+  waehle(verbindungen, spaetestens) {
+    const grenze = spaetestens.getTime() - this.PUFFER * 60000;
+    return verbindungen.filter(v => (v.prognose || v.ankunft).getTime() <= grenze)
+      .sort((a, b) => b.abfahrt - a.abfahrt)[0] || null;
+  },
+  verspaetung(v) {
+    const d = v.abschnitte.find(a => !a.fuss)?.verspaetung;
+    if (d === null || d === undefined) return 'Laut Fahrplan (keine Echtzeitdaten)';
+    return d >= this.SCHWELLE ? `Achtung: ${d} min Verspätung` : 'Pünktlich';
+  }
+};
+
+/* ===== TS4 Fahrplan: transport.opendata.ch ===== */
+const Fahrplan = {
+  basis: 'https://transport.opendata.ch/v1/',
+  async haltestelle(name) {
+    const r = await fetch(`${this.basis}locations?query=${encodeURIComponent(name)}&type=station`);
+    if (!r.ok) throw new Error('Fahrplan-API nicht erreichbar');
+    const s = ((await r.json()).stations || []).find(x => x.id);
+    return s ? { id: s.id, name: s.name || name, breite: s.coordinate?.x || 0, laenge: s.coordinate?.y || 0 } : null;
+  },
+  zeit(obj, ts, txt) {
+    if (typeof obj?.[ts] === 'number') return new Date(obj[ts] * 1000);
+    const t = obj?.[txt];
+    return t ? new Date(t.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) : null;
+  },
+  parse(json) {
+    return (json.connections || []).map(c => {
+      const abfahrt = this.zeit(c.from, 'departureTimestamp', 'departure');
+      const ankunft = this.zeit(c.to, 'arrivalTimestamp', 'arrival');
+      if (!abfahrt || !ankunft) return null;
+      const progText = c.to?.prognosis?.arrival;
+      const abschnitte = (c.sections || []).map(s => {
+        const fuss = !!s.walk;
+        let linie = 'Fussweg';
+        if (!fuss && s.journey) {
+          let kat = s.journey.category || '';
+          if (kat === 'B' || kat === 'BUS') kat = 'Bus';
+          linie = `${kat} ${s.journey.number || ''}`.trim();
+        }
+        return {
+          fuss, linie, richtung: s.journey?.to || null,
+          ab: s.departure?.station?.name || '?', abZeit: this.zeit(s.departure, 'departureTimestamp', 'departure'), abGleis: s.departure?.platform || null,
+          an: s.arrival?.station?.name || '?', anZeit: this.zeit(s.arrival, 'arrivalTimestamp', 'arrival'), anGleis: s.arrival?.platform || null,
+          verspaetung: typeof s.departure?.delay === 'number' ? s.departure.delay : null
+        };
+      });
+      return { abfahrt, ankunft, prognose: progText ? this.zeit({ a: progText }, '-', 'a') : null, umstiege: c.transfers || 0, abschnitte };
+    }).filter(Boolean);
+  },
+  async verbindungen(vonId, nachId, ankunftBis) {
+    const url = `${this.basis}connections?from=${encodeURIComponent(vonId)}&to=${encodeURIComponent(nachId)}&date=${datum(ankunftBis)}&time=${hhmm(ankunftBis)}&isArrivalTime=1&limit=6`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Fahrplan-API nicht erreichbar');
+    return this.parse(await r.json());
+  }
+};
+
+/* ===== TS1 Wetter: Open-Meteo oder Testmodus ===== */
+const Wetter = {
+  async echt(breite, laenge) {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${breite.toFixed(4)}&longitude=${laenge.toFixed(4)}&hourly=temperature_2m,precipitation,rain,snowfall,weather_code&timezone=Europe%2FZurich&past_days=1&forecast_days=2`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Wetter-API nicht erreichbar');
+    const h = (await r.json()).hourly;
+    return h.time.map((t, i) => ({ zeit: new Date(t), temp: h.temperature_2m[i] ?? 0, niederschlag: h.precipitation[i] ?? 0, regen: h.rain[i] ?? 0, schnee: h.snowfall[i] ?? 0, code: h.weather_code[i] ?? 0 }));
+  },
+  test(lage) {
+    const werte = { Regen: [7, 2, 2, 0, 63], Schnee: [-1, 1.2, 0, 1.5, 73], Glatteis: [-1, 0.5, 0.5, 0, 66], Trocken: [6, 0, 0, 0, 1] }[lage];
+    const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - 1);
+    return Array.from({ length: 72 }, (_, i) => ({ zeit: new Date(start.getTime() + i * 3600000), temp: werte[0], niederschlag: werte[1], regen: werte[2], schnee: werte[3], code: werte[4] }));
+  },
+  naechster(werte, t) { return werte.reduce((a, b) => Math.abs(b.zeit - t) < Math.abs(a.zeit - t) ? b : a); },
+  beschreibung(m) {
+    const t = `${Math.round(m.temp)} °C`;
+    if (m.schnee > 0) return `${t} · ${m.schnee.toFixed(1)} cm Schnee/h`;
+    if (m.niederschlag > 0) return `${t} · ${m.niederschlag.toFixed(1)} mm/h`;
+    return `${t} · kein Niederschlag`;
+  }
+};
+
+/* ===== Hilfsfunktionen ===== */
+const zwei = n => String(n).padStart(2, '0');
+function hhmm(d) { return `${zwei(d.getHours())}:${zwei(d.getMinutes())}`; }
+function datum(d) { return `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`; }
+</script>
+
+<script>
+{
+/* ===== TS5: Datenhaltung (localStorage) und Zeitsteuerung ===== */
+const SCHLUESSEL = 'wetterAbreise.profil';
+const standard = { start: '', startId: null, ziel: '', zielId: null, breite: 0, laenge: 0, gehzeit: 10, ankunft: '08:00', art: 'fuss', mittel: ['Regenschirm', 'Rutschfeste Schuhe', 'Winterjacke', 'Handschuhe'], vorlauf: 30 };
+let profil = { ...standard };
+try { profil = { ...standard, ...JSON.parse(localStorage.getItem(SCHLUESSEL) || '{}') }; } catch (e) { }
+const speichernLokal = () => { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(profil)); } catch (e) { } };
+
+const $ = id => document.getElementById(id);
+let test = { an: false, lage: 'Glatteis' };
+let laedt = false;
+const gemeldet = { lage: null, abreise: null, vorab: null };
+
+/* ===== Navigation ===== */
+function zeige(seite) {
+  $('uebersicht').hidden = seite !== 'uebersicht';
+  $('einrichtung').hidden = seite !== 'einrichtung';
+  $('navUebersicht').removeAttribute('aria-current');
+  $('navEinrichtung').removeAttribute('aria-current');
+  $(seite === 'uebersicht' ? 'navUebersicht' : 'navEinrichtung').setAttribute('aria-current', 'page');
+  window.scrollTo(0, 0);
+}
+$('navUebersicht').onclick = () => zeige('uebersicht');
+$('navEinrichtung').onclick = () => zeige('einrichtung');
+
+/* ===== TS3 Benachrichtigung: System-Benachrichtigung, sonst Banner ===== */
+function melden(titel, text) {
+  $('bannerText').textContent = `${titel}\n${text}`;
+  $('banner').hidden = false;
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') new Notification(titel, { body: text });
+  } catch (e) { }
+}
+$('bannerZu').onclick = () => { $('banner').hidden = true; };
+
+function pruefeMeldung(plan) {
+  const jetzt = new Date();
+  const imVorlauf = jetzt >= new Date(plan.abreise - profil.vorlauf * 60000) && jetzt <= plan.abreise;
+  const lageNeu = gemeldet.lage && gemeldet.lage !== plan.e.lage;
+  const zeitNeu = gemeldet.abreise && gemeldet.abreise !== plan.abreise.getTime();
+  const frueher = Math.round((plan.normal - plan.abreise) / 60000);
+  const erste = plan.v.abschnitte.find(a => !a.fuss);
+  let text = `Losgehen um ${hhmm(plan.abreise)} für ${erste ? erste.linie : 'deine Verbindung'} um ${hhmm(plan.v.abfahrt)}.`;
+  if (plan.e.mittel.length) text += ` Nimm mit: ${plan.e.mittel.join(', ')}.`;
+  if (lageNeu || (zeitNeu && imVorlauf)) { melden('Das Wetter hat gewechselt', text); gemeldet.vorab = plan.v.abfahrt.getTime(); }
+  else if (imVorlauf && gemeldet.vorab !== plan.v.abfahrt.getTime()) {
+    melden(frueher > 0 ? `${plan.e.lage}: Geh ${frueher} Minuten früher los` : 'Zeit zum Losgehen', text);
+    gemeldet.vorab = plan.v.abfahrt.getTime();
+  }
+  gemeldet.lage = plan.e.lage;
+  gemeldet.abreise = plan.abreise.getTime();
+}
+
+/* ===== Planung: TS4 → TS1 → TS2 ===== */
+async function planen() {
+  const jetzt = new Date();
+  const [h, m] = profil.ankunft.split(':').map(Number);
+  const bis = new Date(jetzt); bis.setHours(h, m, 0, 0);
+  if (bis <= jetzt) bis.setDate(bis.getDate() + 1);
+  const v = Regelwerk.waehle(await Fahrplan.verbindungen(profil.startId, profil.zielId, bis), bis);
+  if (!v) throw new Error('Keine Verbindung gefunden, die rechtzeitig ankommt.');
+  const werte = test.an ? Wetter.test(test.lage) : await Wetter.echt(profil.breite, profil.laenge);
+  const messung = Wetter.naechster(werte, new Date(v.abfahrt - profil.gehzeit * 60000));
+  const vorher = werte.filter(w => w.zeit < messung.zeit && w.zeit >= messung.zeit - 3 * 3600000);
+  const e = Regelwerk.berechne(Regelwerk.klassifiziere(messung, vorher), profil);
+  return { v, messung, e, abreise: Regelwerk.abreise(v.abfahrt, e.gehzeit), normal: Regelwerk.abreise(v.abfahrt, profil.gehzeit), status: Regelwerk.verspaetung(v), erstellt: jetzt };
+}
+
+function anzeigen(p) {
+  const frueher = Math.round((p.normal - p.abreise) / 60000);
+  $('abreise').textContent = hhmm(p.abreise);
+  $('normal').textContent = `statt ${hhmm(p.normal)}`;
+  $('frueher').textContent = frueher > 0 ? `${p.e.lage}: ${frueher} Minuten früher los` : 'Normal losgehen';
+  $('wetterTitel').textContent = p.e.lage + (test.an ? ' (Testmodus)' : '');
+  $('wetterDetail').textContent = Wetter.beschreibung(p.messung);
+  $('zuschlag').textContent = p.e.prozent ? `+${p.e.prozent} %` : '±0 %';
+  $('status').textContent = p.status;
+  $('aktualisiert').textContent = `Aktualisiert ${hhmm(p.erstellt)}`;
+  const mBox = $('mittel'); mBox.replaceChildren();
+  if (!p.e.mittel.length) { const s = document.createElement('p'); s.textContent = 'Heute brauchst du nichts Zusätzliches.'; mBox.append(s); }
+  for (const x of p.e.mittel) { const s = document.createElement('span'); s.textContent = x; mBox.append(s); }
+  $('hinweis').hidden = !p.e.hinweis; $('hinweis').textContent = p.e.hinweis || '';
+  const zeilen = [[hhmm(p.abreise), `Los zu ${profil.start}`, `${p.e.gehzeit} min ${profil.art === 'velo' ? 'mit dem Velo' : 'zu Fuss'}`]];
+  for (const a of p.v.abschnitte.filter(a => !a.fuss)) zeilen.push([hhmm(a.abZeit), `${a.linie} ab ${a.ab}`, a.abGleis ? `Gleis ${a.abGleis}` : (a.richtung ? `Richtung ${a.richtung}` : '')]);
+  const letzter = p.v.abschnitte[p.v.abschnitte.length - 1];
+  zeilen.push([hhmm(p.v.ankunft), `Ankunft ${profil.ziel}`, (letzter?.anGleis ? `Gleis ${letzter.anGleis} · ` : '') + `spätestens ${profil.ankunft}`]);
+  const r = $('reise'); r.replaceChildren();
+  for (const [z, t, d] of zeilen) {
+    const b = document.createElement('b'); b.textContent = z;
+    const div = document.createElement('div'); const p1 = document.createElement('p'); p1.textContent = t;
+    const p2 = document.createElement('p'); p2.className = 'klein'; p2.textContent = d; div.append(p1, p2);
+    r.append(b, div);
+  }
+}
+
+async function aktualisieren() {
+  if (laedt || !profil.startId || !profil.zielId) return;
+  laedt = true; $('fehler').hidden = true; $('aktualisiert').textContent = 'Lädt …';
+  try {
+    const plan = await planen();
+    anzeigen(plan);
+    pruefeMeldung(plan);
+  } catch (e) {
+    $('fehler').textContent = e instanceof TypeError ? 'Keine Verbindung zu den Wetter- oder Fahrplandaten. Neuer Versuch in 10 Minuten.' : e.message;
+    $('fehler').hidden = false;
+    $('aktualisiert').textContent = 'Aktualisieren';
+  } finally { laedt = false; }
+}
+$('neuBtn').onclick = aktualisieren;
+setInterval(aktualisieren, 10 * 60000); // ANF-02: spätestens alle 10 Minuten
+
+/* ===== TS3.2 Einrichtung ===== */
+let gewaehlt = new Set(profil.mittel);
+function mittelZeichnen() {
+  const box = $('mittelWahl'); box.replaceChildren();
+  for (const name of Regelwerk.ALLE_MITTEL) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = name;
+    b.setAttribute('aria-pressed', gewaehlt.has(name));
+    b.onclick = () => { gewaehlt.has(name) ? gewaehlt.delete(name) : gewaehlt.add(name); b.setAttribute('aria-pressed', gewaehlt.has(name)); };
+    box.append(b);
+  }
+}
+let art = profil.art;
+function artZeichnen() { $('artFuss').setAttribute('aria-pressed', art === 'fuss'); $('artVelo').setAttribute('aria-pressed', art === 'velo'); }
+$('artFuss').onclick = () => { art = 'fuss'; artZeichnen(); };
+$('artVelo').onclick = () => { art = 'velo'; artZeichnen(); };
+
+function formularFuellen() {
+  $('start').value = profil.start; $('ziel').value = profil.ziel;
+  $('gehzeit').value = profil.gehzeit; $('ankunft').value = profil.ankunft; $('vorlauf').value = profil.vorlauf;
+  mittelZeichnen(); artZeichnen();
+}
+
+function meldung(text, fehler) { $('meldung').textContent = text; $('meldung').classList.toggle('f', !!fehler); }
+
+$('speichern').onclick = async () => {
+  const start = $('start').value.trim(), ziel = $('ziel').value.trim();
+  const gehzeit = Number($('gehzeit').value), ankunft = $('ankunft').value, vorlauf = Number($('vorlauf').value) || 30;
+  if (!start || !ziel) return meldung('Bitte Start und Ziel angeben.', true);
+  if (!/^\d{1,2}:\d{2}$/.test(ankunft)) return meldung('Späteste Ankunft bitte als Uhrzeit angeben, z. B. 08:00.', true);
+  if (!(gehzeit >= 1 && gehzeit <= 120)) return meldung('Die Gehzeit muss zwischen 1 und 120 Minuten liegen.', true);
+  meldung('Haltestellen werden gesucht …');
+  try {
+    if (!profil.startId || start.toLowerCase() !== profil.start.toLowerCase()) {
+      const h = await Fahrplan.haltestelle(start);
+      if (!h) return meldung(`Haltestelle «${start}» nicht gefunden.`, true);
+      Object.assign(profil, { start: h.name, startId: h.id, breite: h.breite, laenge: h.laenge });
+    }
+    if (!profil.zielId || ziel.toLowerCase() !== profil.ziel.toLowerCase()) {
+      const h = await Fahrplan.haltestelle(ziel);
+      if (!h) return meldung(`Haltestelle «${ziel}» nicht gefunden.`, true);
+      Object.assign(profil, { ziel: h.name, zielId: h.id });
+    }
+  } catch (e) { return meldung('Keine Internetverbindung zu transport.opendata.ch.', true); }
+  Object.assign(profil, { gehzeit, ankunft, vorlauf, art, mittel: [...gewaehlt] });
+  speichernLokal(); formularFuellen();
+  meldung('Gespeichert.');
+  try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch (e) { }
+  zeige('uebersicht');
+  aktualisieren();
+};
+
+$('testModus').onchange = () => { test.an = $('testModus').checked; aktualisieren(); };
+$('testLage').onchange = () => { test.lage = $('testLage').value; if (test.an) aktualisieren(); };
+$('testPush').onclick = async () => {
+  try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch (e) { }
+  melden('Test-Benachrichtigung', 'So sieht ein Hinweis von Wetter & Abreise aus.');
+};
+
+/* ===== Start ===== */
+formularFuellen();
+if (profil.startId && profil.zielId) aktualisieren(); else { zeige('einrichtung'); meldung('Willkommen! Bitte zuerst die Einrichtung ausfüllen.'); }
+}
+</script>
+</body>
+</html>
